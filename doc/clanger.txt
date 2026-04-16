@@ -1,0 +1,316 @@
+*clanger.txt*  A Visual Studio-style C++ class wizard for Neovim
+
+Author:   clanger.nvim contributors
+License:  MIT
+
+==============================================================================
+CONTENTS                                                      *clanger-contents*
+
+    1. Introduction ........................... |clanger-introduction|
+    2. Installation ........................... |clanger-installation|
+    3. Quick start ............................ |clanger-quickstart|
+    4. Commands ............................... |clanger-commands|
+    5. Configuration .......................... |clanger-configuration|
+    6. The .clanger file ...................... |clanger-project-file|
+    7. Template placeholders .................. |clanger-placeholders|
+    8. Picker integration ..................... |clanger-picker|
+    9. Keymaps ................................ |clanger-keymaps|
+   10. Health check ........................... |clanger-health|
+   11. Lua API ................................ |clanger-api|
+
+==============================================================================
+1. INTRODUCTION                                           *clanger-introduction*
+
+clanger.nvim gives you the class/struct/enum wizards you'd find in Visual
+Studio Community, but built from scratch for modern Neovim (0.12+) in pure
+Lua. It has zero hard dependencies, zero startup cost, and is driven by a
+single `.clanger` JSON file in your project root.
+
+Typical workflow:
+
+  :CreateClass MyWidget   " pick a folder, Header + Source are created
+  :CppSwitch              " jump between .h and .cpp
+  :GenerateImpl           " stub out the declaration under the cursor
+
+==============================================================================
+2. INSTALLATION                                           *clanger-installation*
+
+With |lazy.nvim|: >lua
+
+  {
+    "yourname/clanger.nvim",
+    ft = { "cpp", "c", "cxx", "hpp", "h" },
+    cmd = { "CreateClass", "CppSwitch", "GenerateImpl" },
+    opts = { author = "Me" },
+  }
+<
+With |vim.pack|: >lua
+
+  vim.pack.add({ { src = "https://github.com/yourname/clanger.nvim" } })
+  require("clanger").setup({})
+<
+Requires Neovim 0.10+ (0.12+ recommended).
+
+==============================================================================
+3. QUICK START                                              *clanger-quickstart*
+
+1. `cd` into a C++ project (a directory containing CMakeLists.txt, .git, or
+   compile_commands.json will be auto-detected as the project root).
+2. Optionally create a `.clanger` JSON file in the root (see
+   |clanger-project-file|).
+3. Run `:CreateClass MyWidget`, pick a folder, start coding.
+
+==============================================================================
+4. COMMANDS                                                  *clanger-commands*
+
+All commands lazy-load the plugin on first use.
+
+                                                               *:CreateClass*
+:CreateClass [{name}]
+        Create a class: header + source files with the `class` boilerplate.
+        If {name} is omitted you'll be prompted for one.
+
+                                                              *:CreateStruct*
+:CreateStruct [{name}]
+        Create a struct (header-only by default).
+
+                                                                *:CreateEnum*
+:CreateEnum [{name}]
+        Create a scoped `enum class` in a header.
+
+                                                           *:CreateInterface*
+:CreateInterface [{name}]
+        Create a pure-virtual interface header.
+
+                                                                 *:CppSwitch*
+                                                        *:SwitchHeaderSource*
+:CppSwitch
+:SwitchHeaderSource
+        Switch between the current header and its matching source file (or
+        vice versa). Uses the configured `include_dirs`/`source_dirs` to
+        find the counterpart, not just filename matching.
+
+                                                              *:GenerateImpl*
+:GenerateImpl
+        Parse the function declaration under the cursor and append a
+        matching out-of-line definition stub to the counterpart source
+        file. If no source file is found, the stub is placed on the
+        system clipboard.
+
+                                                               *:CppAddGuard*
+:CppAddGuard
+        Wrap the current file in an include guard (`#ifndef`/`#define`/
+        `#endif`) or `#pragma once`, according to `guard_style`.
+
+                                                            *:CppProjectInfo*
+:CppProjectInfo
+        Open a floating window showing the detected project root, the
+        loaded `.clanger` file, and the active configuration.
+
+                                                                *:CppNewFile*
+:CppNewFile [{name}]
+        Generic creator: picks the kind (class/struct/enum/interface or any
+        other defined in `default_boilerplates`) via a UI prompt.
+
+                                                          *:CppRenameSymbol*
+:CppRenameSymbol [{old} [{new}]]
+        Rename a class across the project. Updates all matching word
+        occurrences in C/C++ files and renames files whose basename
+        matches.
+
+==============================================================================
+5. CONFIGURATION                                        *clanger-configuration*
+
+>lua
+
+  require("clanger").setup({
+    picker = "auto",            -- auto|telescope|fzf-lua|snacks|mini|native
+    author = "Your Name",
+    default_namespace = "MyProject",
+    year = "auto",              -- or a literal like "2024"
+    guard_style = "upper",      -- upper|lower|pragma
+    header_extension = "h",
+    source_extension = "cpp",
+    indent = "  ",
+    include_dirs = { "include", "src", "lib" },
+    source_dirs = { "src", "app" },
+    root_markers = {
+      ".clanger", "CMakeLists.txt", "compile_commands.json",
+      "meson.build", ".git",
+    },
+    default_boilerplates = {
+      -- override built-in Lua templates here
+    },
+    commands = {
+      -- rename a command, or disable with `false`
+      CreateInterface = "NewInterface",
+    },
+  })
+<
+
+==============================================================================
+6. THE .clanger FILE                                    *clanger-project-file*
+
+Place a file named exactly `.clanger` (no extension) in the project root.
+It's JSON and overrides anything you passed to `setup()`.
+
+Example: >json
+
+  {
+    "default_namespace": "acme",
+    "author": "ACME Team",
+    "guard_style": "pragma",
+    "include_dirs": ["include", "src"],
+    "source_dirs": ["src"],
+    "boilerplates": {
+      "class": {
+        "header": "#pragma once\nnamespace {NAMESPACE} {\nclass {CLASS_NAME} {\n};\n}\n",
+        "cpp":    "#include \"{HEADER_FILE}\"\n"
+      }
+    }
+  }
+<
+Use `:CppProjectInfo` to verify what's loaded and `:checkhealth clanger`
+to get parse errors if something is wrong.
+
+==============================================================================
+7. TEMPLATE PLACEHOLDERS                              *clanger-placeholders*
+
+Inside any boilerplate template, the following tokens are expanded:
+
+    {CLASS_NAME}    The name passed to :CreateClass (or alias).
+    {STRUCT_NAME}   Same, provided for readability.
+    {ENUM_NAME}     Same.
+    {INTERFACE_NAME} Same.
+    {NAMESPACE}     `default_namespace`.
+    {NS}            Short alias of NAMESPACE.
+    {YEAR}          Current year (or `year` config value).
+    {DATE}          YYYY-MM-DD.
+    {AUTHOR}        `author` from config.
+    {FILENAME}      Base filename (no extension).
+    {HEADER_FILE}   Header filename with extension.
+    {SOURCE_FILE}   Source filename with extension.
+    {HEADER_EXT}    Just the header extension ("h", "hpp", etc).
+    {SOURCE_EXT}    Just the source extension.
+    {HEADER_PATH}   Header path relative to the matched include_dirs entry,
+                    for use in #include directives.
+    {GUARD}         The include-guard identifier (e.g. ACME_WIDGET_H_).
+    {GUARD_OPEN}    The full #ifndef/#define block OR `#pragma once`,
+                    depending on `guard_style`.
+    {GUARD_CLOSE}   The matching `#endif` (empty when pragma).
+    {INDENT}        `indent` from config (default: two spaces).
+    {KIND}          "class" | "struct" | "enum" | "interface" | ...
+
+Unknown placeholders are left intact, so typos are easy to spot.
+
+==============================================================================
+8. PICKER INTEGRATION                                        *clanger-picker*
+
+The folder picker auto-detects, in order: snacks.picker, fzf-lua, telescope,
+mini.pick. If none is installed it falls back to |vim.ui.select|.
+
+Set `picker = "telescope"` (or any other) to force a choice. If the
+requested picker isn't installed, clanger silently falls back to native.
+
+Only folders that exist under `include_dirs` / `source_dirs` (plus their
+immediate subfolders) are offered. You'll never accidentally drop a class
+into `build/`.
+
+==============================================================================
+9. KEYMAPS                                                 *clanger-keymaps*
+
+Keymaps are off by default. Enable them globally:
+>lua
+
+  require("clanger").setup({
+    keymaps = { enabled = true },
+  })
+<
+
+Default mappings (when enabled) - all under `<leader>c`:
+
+    <leader>cc    :CreateClass           (global)
+    <leader>cs    :CreateStruct          (global)
+    <leader>ce    :CreateEnum            (global)
+    <leader>ci    :CreateInterface       (global)
+    <leader>cn    :CppNewFile            (global)
+    <leader>cp    :CppProjectInfo        (global)
+    <leader>cr    :CppRenameSymbol       (global)
+    <leader>co    :CppSwitch             (buffer-local: C/C++ only)
+    <leader>cg    :GenerateImpl          (buffer-local: C/C++ only)
+    <leader>ch    :CppAddGuard           (buffer-local: C/C++ only)
+
+Buffer-local keymaps are attached via a FileType autocmd to
+c/cpp/cxx/cc/h/hpp/objc/objcpp buffers.
+
+Each entry accepts multiple forms:
+>lua
+
+  keymaps = {
+    enabled = true,
+    prefix  = "<leader>c",
+
+    -- string form: suffix appended to `prefix`
+    CreateClass = "c",                  -- -> <leader>cc
+
+    -- string starting with "<" is treated as a full lhs, no prefix:
+    CppSwitch   = "<M-o>",
+
+    -- table form: full control
+    GenerateImpl = {
+      "<M-i>",
+      mode = { "n", "v" },
+      desc = "stub method under cursor",
+    },
+
+    -- disable a specific mapping:
+    CppRenameSymbol = false,
+  },
+<
+Explicit table specs apply even when `enabled = false`, so you can set
+one or two mappings without turning on all ten defaults.
+
+See `:CppProjectInfo` or `:checkhealth clanger` for the active mappings.
+
+==============================================================================
+10. HEALTH CHECK                                              *clanger-health*
+
+Run `:checkhealth clanger` for a diagnostic report:
+  * Neovim version
+  * Detected project root
+  * Parsed `.clanger` (with detailed JSON error on failure)
+  * Which pickers are installed
+  * Which boilerplates are defined
+  * Active keymaps (both global and buffer-local)
+
+==============================================================================
+11. LUA API                                                    *clanger-api*
+
+                                                      *clanger.setup()*
+require("clanger").setup({opts})
+        See |clanger-configuration|.
+
+                                                      *clanger.reload()*
+require("clanger").reload()
+        Invalidate the project config cache and re-read `.clanger`.
+
+                                                  *clanger.get_config()*
+require("clanger").get_config()
+        Returns the current merged config table (global + .clanger).
+
+                                         *clanger.picker.select_folder()*
+require("clanger.picker").select_folder({opts}, {callback})
+        Present a folder picker using the active picker backend.
+        `opts.root`, `opts.cfg`, `opts.prefer` required.
+
+                                                *clanger.keymaps.apply()*
+require("clanger.keymaps").apply({cfg})
+        Re-apply keymaps from the given merged config. Called
+        automatically from `setup()`. Safe to call multiple times.
+
+                                                *clanger.keymaps.list()*
+require("clanger.keymaps").list({cfg})
+        Return the list of resolved keymaps (for introspection /
+        health checks).
+
+ vim:tw=78:ts=8:sw=4:sts=4:et:ft=help:norl:

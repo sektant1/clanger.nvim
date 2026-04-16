@@ -35,6 +35,32 @@ local M = {}
 ---@field CppNewFile? string|false
 ---@field CppRenameSymbol? string|false
 
+--- A keymap spec. Either a plain string (lhs) with defaults, or a table
+--- with extra options.
+---@class clanger.KeymapSpec
+---@field [1] string                         Left-hand side, e.g. "<leader>cc".
+---@field mode? string|string[]              Defaults to "n".
+---@field desc? string                       Auto-generated if omitted.
+---@field buffer? boolean|integer            If true, buffer-local to C/C++ buffers.
+---@field silent? boolean                    Defaults to true.
+---@field noremap? boolean                   Defaults to true.
+
+---@alias clanger.KeymapValue string|clanger.KeymapSpec|false
+
+---@class clanger.Keymaps
+---@field enabled? boolean                   Master switch. Defaults to false.
+---@field prefix? string                     Prefix applied to all default keys (e.g. "<leader>c").
+---@field CreateClass? clanger.KeymapValue
+---@field CreateStruct? clanger.KeymapValue
+---@field CreateEnum? clanger.KeymapValue
+---@field CreateInterface? clanger.KeymapValue
+---@field CppSwitch? clanger.KeymapValue
+---@field GenerateImpl? clanger.KeymapValue
+---@field CppAddGuard? clanger.KeymapValue
+---@field CppProjectInfo? clanger.KeymapValue
+---@field CppNewFile? clanger.KeymapValue
+---@field CppRenameSymbol? clanger.KeymapValue
+
 ---@class clanger.UserConfig
 ---@field picker? "auto"|"telescope"|"fzf-lua"|"snacks"|"mini"|"native"
 ---@field author? string
@@ -49,6 +75,7 @@ local M = {}
 ---@field root_markers? string[]
 ---@field default_boilerplates? clanger.Boilerplates
 ---@field commands? clanger.CommandNames
+---@field keymaps? clanger.Keymaps
 
 ---@class clanger.Config : clanger.UserConfig
 ---@field picker "auto"|"telescope"|"fzf-lua"|"snacks"|"mini"|"native"
@@ -64,6 +91,7 @@ local M = {}
 ---@field root_markers string[]
 ---@field default_boilerplates clanger.Boilerplates
 ---@field commands clanger.CommandNames
+---@field keymaps clanger.Keymaps
 ---@field _project_root? string Detected project root (set at resolution time).
 ---@field _project_file_loaded? boolean True if a .clanger file was found and parsed.
 ---@field _project_file_path? string Absolute path of the loaded .clanger file, if any.
@@ -210,6 +238,25 @@ local DEFAULTS = {
     CppNewFile = "CppNewFile",
     CppRenameSymbol = "CppRenameSymbol",
   },
+  keymaps = {
+    -- Off by default. Users opt in with `keymaps = { enabled = true }`
+    -- or by setting individual lhs values.
+    enabled = false,
+    -- Prefix is prepended to any string-form lhs when `enabled = true`.
+    -- Set to "" to disable the prefix and specify full lhs values yourself.
+    prefix = "<leader>c",
+    -- Default suffixes (appended to `prefix`). Set to `false` to skip one.
+    CreateClass = "c",
+    CreateStruct = "s",
+    CreateEnum = "e",
+    CreateInterface = "i",
+    CppSwitch = "o", -- "o" for "other file"
+    GenerateImpl = "g",
+    CppAddGuard = "h",
+    CppProjectInfo = "p",
+    CppNewFile = "n",
+    CppRenameSymbol = "r",
+  },
 }
 
 ---------------------------------------------------------------------------
@@ -243,6 +290,7 @@ local function validate(cfg)
     root_markers = { cfg.root_markers, "table" },
     default_boilerplates = { cfg.default_boilerplates, "table" },
     commands = { cfg.commands, "table" },
+    keymaps = { cfg.keymaps, "table" },
   })
   if not ok then
     return false, err

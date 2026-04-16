@@ -27,6 +27,10 @@ function M.setup(opts)
 
   -- Rebuild user commands if the user renamed any of them.
   require("clanger.commands").rebuild_user_commands(M.config)
+
+  -- Apply keymaps (may be a no-op if keymaps.enabled is false and no
+  -- explicit table specs were given).
+  require("clanger.keymaps").apply(M.config)
 end
 
 --- Force a reload of the project-local .clanger file from disk.

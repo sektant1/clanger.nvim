@@ -142,6 +142,72 @@ Place a file named exactly `.clanger` (no extension) in your project root. It's 
 
 ---
 
+---
+
+## ⌨️ Keymaps
+
+Keymaps are **off by default**. Turn them on with a single line:
+
+```lua
+require("clanger").setup({
+  keymaps = { enabled = true },  -- enables all defaults under <leader>c
+})
+```
+
+### Defaults (when `enabled = true`)
+
+| Key | Command | Scope |
+|---|---|---|
+| `<leader>cc` | `:CreateClass` | global |
+| `<leader>cs` | `:CreateStruct` | global |
+| `<leader>ce` | `:CreateEnum` | global |
+| `<leader>ci` | `:CreateInterface` | global |
+| `<leader>cn` | `:CppNewFile` | global |
+| `<leader>cp` | `:CppProjectInfo` | global |
+| `<leader>cr` | `:CppRenameSymbol` | global |
+| `<leader>co` | `:CppSwitch` | buffer-local (C/C++ only) |
+| `<leader>cg` | `:GenerateImpl` | buffer-local (C/C++ only) |
+| `<leader>ch` | `:CppAddGuard` | buffer-local (C/C++ only) |
+
+Buffer-local keys are attached via a `FileType` autocmd to `c`/`cpp`/`cxx`/`cc`/`h`/`hpp`/`objc`/`objcpp` buffers, so they don't clutter your `<leader>` map when editing Python or Markdown.
+
+### Customizing
+
+Every entry in the `keymaps` table can be:
+
+- **a string** — used as a suffix after `prefix`, or as a full lhs if it starts with `<`
+- **a table** — `{ lhs, mode = ..., desc = ..., buffer = ..., silent = ..., noremap = ... }`
+- **`false`** — skip this mapping entirely
+
+```lua
+require("clanger").setup({
+  keymaps = {
+    enabled = true,
+    prefix = "<leader>C",                             -- change the group prefix
+    CreateClass = "C",                                -- now <leader>CC
+    GenerateImpl = { "<M-i>", mode = { "n", "v" } },  -- full table spec
+    CppRenameSymbol = false,                          -- disable this one
+  },
+})
+```
+
+Or skip the prefix system entirely and specify full lhs values — any key that starts with `<` is used verbatim:
+
+```lua
+require("clanger").setup({
+  keymaps = {
+    CreateClass = "<leader>nc",          -- treated as full lhs
+    CppSwitch   = "<M-o>",               -- treated as full lhs
+    -- Even with `enabled = false`, explicit table specs still apply:
+    GenerateImpl = { "<F5>", desc = "stub method" },
+  },
+})
+```
+
+You can see exactly what's bound with `:CppProjectInfo` or `:checkhealth clanger`.
+
+---
+
 ## 🔧 `setup()` — Global Configuration
 
 Everything in `.clanger` can also be set globally. `.clanger` always wins when present.
@@ -178,6 +244,20 @@ require("clanger").setup({
     CppProjectInfo = "CppProjectInfo",
     CppNewFile = "CppNewFile",
     CppRenameSymbol = "CppRenameSymbol",
+  },
+  keymaps = {
+    enabled = false,        -- set to true to enable the default set below
+    prefix = "<leader>c",
+    CreateClass = "c",      -- -> <leader>cc
+    CreateStruct = "s",     -- -> <leader>cs
+    CreateEnum = "e",
+    CreateInterface = "i",
+    CppSwitch = "o",        -- buffer-local
+    GenerateImpl = "g",     -- buffer-local
+    CppAddGuard = "h",      -- buffer-local
+    CppProjectInfo = "p",
+    CppNewFile = "n",
+    CppRenameSymbol = "r",
   },
 })
 ```

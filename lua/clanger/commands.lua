@@ -426,6 +426,21 @@ function M.project_info()
   table.sort(kinds)
   add("Boilerplates:  " .. table.concat(kinds, ", "))
 
+  -- Keymaps
+  local keymaps = require("clanger.keymaps").list(cfg)
+  if #keymaps > 0 then
+    add("")
+    add("## Keymaps")
+    for _, km in ipairs(keymaps) do
+      local mode = type(km.mode) == "table" and table.concat(km.mode, ",") or tostring(km.mode)
+      local scope = km.buffer and "buffer" or "global"
+      add(("  [%s] %-20s -> :%s   (%s)"):format(mode, km.lhs, km.resolved_cmd, scope))
+    end
+  else
+    add("")
+    add("Keymaps: none (set `keymaps = { enabled = true }` in setup to enable defaults)")
+  end
+
   -- Show in a scratch buffer.
   local bufnr = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)

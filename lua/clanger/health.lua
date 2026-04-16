@@ -102,6 +102,19 @@ function M.check()
     error_("no boilerplates defined")
   end
 
+  -- Keymaps
+  start("Keymaps")
+  local keymaps = require("clanger.keymaps").list(cfg)
+  if #keymaps == 0 then
+    info("no keymaps active (set `keymaps = { enabled = true }` to enable defaults)")
+  else
+    for _, km in ipairs(keymaps) do
+      local mode = type(km.mode) == "table" and table.concat(km.mode, ",") or tostring(km.mode)
+      local scope = km.buffer and "buffer-local (C/C++)" or "global"
+      ok(("[%s] %s -> :%s  (%s)"):format(mode, km.lhs, km.resolved_cmd, scope))
+    end
+  end
+
   -- Include/source dirs exist?
   if cfg._project_root then
     start("Project directories")
